@@ -1,0 +1,381 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+# Coding Philosophy & Style Guide
+
+## Core Principles
+
+### 1. Radical Simplicity
+- **Default to the simplest solution** that solves the actual problem
+- When complexity emerges, ask: "Do I really need this?" → Remove if possible
+- **Avoid over-engineering** - Don't build abstractions until you need them
+- **Leverage existing tools** instead of recreating functionality
+
+### 2. DRY (Don't Repeat Yourself) 
+- **Eliminate repetition** aggressively
+- **Single source of truth** for configurations
+- **Extract common patterns** into reusable functions/objects
+- If you're copying code, create a shared utility instead
+
+### 3. Modern Patterns Only
+- **No vanilla DOM manipulation** - use React state and CSS
+- **No classes** - prefer functions and TypeScript interfaces  
+- **Use built-in optimizations** (Next.js fonts, Tailwind breakpoints, etc.)
+- **Functional approach** over object-oriented patterns
+
+### 4. Platform-First Approach
+- **Use web platform features** before creating abstractions
+- **CSS for styling** - don't recreate CSS concepts in JavaScript
+- **Respect separation of concerns** - styling in CSS, logic in JS
+- **Question every abstraction** - what specific problem does this solve?
+
+## Critical Anti-Patterns to Avoid
+
+### ❌ Data Duplication Across Files
+```typescript
+// BAD: Same data in multiple places
+// themes.ts
+export const themes = {
+  'dark': { colors: { primary: '210 100% 40%' } }
+};
+
+// globals.css  
+[data-theme="dark"] { --primary: 210 100% 40%; }
+
+// GOOD: Single source of truth
+// Only in globals.css (where CSS belongs)
+[data-theme="dark"] { --primary: 210 100% 40%; }
+
+// themes.ts (only what JS actually needs)
+export const themes = {
+  'dark': { name: 'Dark', fontTheme: 'technical' }
+};
+```
+
+### ❌ Purposeless Abstractions
+```typescript
+// BAD: Creating objects without clear purpose
+interface ThemeColors {
+  primary: string;
+  background: string;
+  // ...50 more color definitions that just duplicate CSS
+}
+
+// GOOD: Only abstract what you actually use in JavaScript
+interface ThemeConfig {
+  name: string;          // Used in UI
+  fontTheme: FontTheme;  // Used for font switching
+  description: string;   // Used in theme selector
+}
+```
+
+### ❌ Over-Engineering
+```typescript
+// BAD: Custom hook for built-in functionality
+const useResponsive = () => {
+  // Duplicating Tailwind breakpoints
+  const breakpoints = { sm: '640px', md: '768px' };
+  // ...complex logic
+};
+
+// GOOD: Use Tailwind directly
+<div className="hidden md:block lg:w-80">
+```
+
+### ❌ Repetitive Code
+```typescript
+// BAD: Repeating font variables
+<body className={`
+  ${spaceGrotesk.variable} 
+  ${jetbrainsMono.variable}
+  ${geist.variable} 
+  ${berkeleyMono.variable}
+`}>
+
+// GOOD: Single configuration object
+const fontConfig = {
+  variables: fonts.map(f => f.variable).join(' '),
+  get fullClassName() { return `${this.variables} antialiased`; }
+};
+<body className={fontConfig.fullClassName}>
+```
+
+### ❌ Vanilla JS When React Exists
+```typescript
+// BAD: Manual DOM manipulation
+document.documentElement.style.setProperty('--color', value);
+
+// GOOD: CSS + React state
+[data-theme="dark"] { --color: blue; }
+const { setTheme } = useTheme();
+```
+
+### ❌ Hardcoded App Names
+```typescript
+// BAD: Hardcoded names that might change
+localStorage.setItem('swagi-theme', theme);
+
+// GOOD: Generic, changeable names
+localStorage.setItem('api-explorer-theme', theme);
+```
+
+## Modern Practices
+
+### ✅ Configuration Objects
+```typescript
+// Single source of truth
+export const config = {
+  themes: ['light', 'dark'],
+  fonts: fontDefinitions.map(f => f.variable).join(' '),
+  breakpoints: 'md:block lg:w-80', // Use Tailwind directly
+};
+```
+
+### ✅ Functional Components
+```typescript
+// Functions, not classes
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const { theme, setTheme } = useTheme();
+  return <div data-theme={theme}>{children}</div>;
+}
+```
+
+### ✅ TypeScript Interfaces
+```typescript
+// Interfaces over classes
+interface Theme {
+  name: string;
+  colors: Record<string, string>;
+  fonts: FontConfig;
+}
+```
+
+### ✅ Leverage Built-in Tools
+```typescript
+// Use Next.js font optimization
+import { Inter } from 'next/font/google';
+
+// Use Tailwind breakpoints
+<div className="sm:hidden md:block lg:w-1/3" />
+
+// Use next-themes for theme switching
+const { theme, setTheme } = useTheme();
+```
+
+## Decision Framework
+
+When implementing any feature, ask:
+
+1. **Does this already exist?** (Tailwind, Next.js, React, etc.)
+2. **Am I repeating data/code?** → Find the single source of truth
+3. **What specific problem does this solve?** → If unclear, don't build it
+4. **Is this the simplest approach?** → Remove complexity
+5. **Will this scale/change?** → Make it configurable
+6. **Am I using modern patterns?** → No DOM manipulation, no classes
+7. **Does this belong in CSS or JS?** → Keep styling in CSS
+
+## Red Flags
+
+**STOP and reconsider if you find yourself:**
+- Defining the same data in multiple files
+- Creating TypeScript interfaces for data that only exists in CSS
+- Building abstractions before you have a concrete use case
+- Duplicating functionality that already exists in the platform
+- Adding code without a clear purpose
+
+## File Organization
+
+### ✅ Clean Structure
+```
+src/
+├── lib/
+│   ├── config.ts          # Single configs, not scattered
+│   ├── utils.ts           # Shared utilities
+│   └── fonts.ts           # Font configuration object
+├── hooks/
+│   └── use-simple.ts      # Only when adding real value
+├── components/
+│   ├── ui/                # Shadcn components
+│   └── feature/           # Feature-specific components
+```
+
+### ✅ Naming Conventions
+- **kebab-case** for files: `theme-provider.tsx`
+- **Generic names**: `api-explorer` not `swagi`
+- **Descriptive**: `use-theme-switcher` not `use-theme`
+
+## Comments Policy
+
+Only explain **WHY**, never **WHAT**:
+
+```typescript
+// ✅ GOOD - Explains reasoning
+// Using CSS custom properties for better theme performance
+[data-theme="dark"] { --primary: blue; }
+
+// ❌ BAD - Explains obvious code
+// Set the theme to dark
+setTheme('dark');
+```
+
+## Key Takeaway
+
+**Build the minimum viable solution using modern tools, eliminate repetition, and don't reinvent what already exists. Every piece of code should have a clear, specific purpose.**
+
+## Common Issues
+- Check here incase of font issue (../): https://stackoverflow.com/questions/79484010/cant-load-local-font-in-nextjs-15
+- Hydration errors (useEffect): https://nextjs.org/docs/messages/react-hydration-error
+- Font issue (disable ipv6, ensure fast net)
+```bash
+sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1
+sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
+
+#permanent
+echo 'net.ipv6.conf.all.disable_ipv6 = 1' | sudo tee -a /etc/sysctl.conf
+echo 'net.ipv6.conf.default.disable_ipv6 = 1' | sudo tee -a /etc/sysctl.conf
+```
+
+## Repetition Detection Framework
+
+### When to Extract Components
+- **3+ identical structures** → Always extract
+- **2 identical structures** → Flag for future extraction
+- **Complex repeated patterns** → Extract even if only 2 occurrences
+
+### Pattern Recognition Red Flags
+```typescript
+// 🚨 RED FLAG: Repeated structure + different data
+<div className="flex items-center gap-2">
+  <Badge className="bg-blue-600">GET</Badge>
+  <code>/api/users</code>
+</div>
+<div className="flex items-center gap-2">
+  <Badge className="bg-green-600">POST</Badge>
+  <code>/api/users</code>
+</div>
+
+// ✅ SOLUTION: Component + data
+const items = [
+  { method: 'GET', path: '/api/users', color: 'blue' },
+  { method: 'POST', path: '/api/users', color: 'green' },
+];
+{items.map(item => <MethodItem key={item.method} {...item} />)}
+```
+
+### Early vs Premature Abstraction
+- **Early abstraction** (good): Clear repeated patterns
+- **Premature abstraction** (bad): Abstracting unique code
+- **Rule**: Only abstract when you can clearly see the pattern
+
+### Systematic Review Process
+1. **During implementation**: Flag 2+ repetitions
+2. **End of feature**: Review flagged patterns
+3. **Before PR**: Scan for missed repetition patterns
+
+## Component Composition Patterns
+
+### Wrapper Components (CardSuite Pattern)
+When you find yourself repeatedly using the same component combination:
+
+```typescript
+// 🚨 RED FLAG: Repetitive component composition
+<Card>
+  <CardHeader>
+    <CardTitle>Title 1</CardTitle>
+    <CardDescription>Description 1</CardDescription>
+  </CardHeader>
+  <CardContent>{content1}</CardContent>
+</Card>
+
+<Card>
+  <CardHeader>
+    <CardTitle>Title 2</CardTitle>
+    <CardDescription>Description 2</CardDescription>
+  </CardHeader>
+  <CardContent>{content2}</CardContent>
+</Card>
+```
+
+**Create a wrapper component:**
+
+```typescript
+// ✅ SOLUTION: Wrapper component with smart defaults
+interface CardSuiteProps {
+  title?: ReactNode;           // String for simple cases
+  description?: ReactNode;     // String for simple cases  
+  header?: ReactNode;          // Full control when needed
+  children: ReactNode;         // Main content
+  variant?: 'default' | 'demo'; // Common styling patterns
+}
+
+export function CardSuite({ title, description, header, children, variant }: CardSuiteProps) {
+  return (
+    <Card className={variantStyles[variant]}>
+      {(header || title || description) && (
+        <CardHeader>
+          {header ? header : (
+            <>
+              {title && <CardTitle>{title}</CardTitle>}
+              {description && <CardDescription>{description}</CardDescription>}
+            </>
+          )}
+        </CardHeader>
+      )}
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}
+```
+
+### Wrapper Component Principles
+1. **90/10 Rule**: Handle 90% of cases with simple props, 10% with escape hatches
+2. **String shortcuts**: Accept strings for common cases, ReactNode for complex cases
+3. **Variants**: Include common styling patterns
+4. **Escape hatches**: Always provide full control when needed
+5. **Single import**: Replace multiple related imports with one
+
+### When to Create Wrapper Components
+- **Repeated component combinations** (3+ times)
+- **Common prop patterns** across the app
+- **Complex component APIs** that could be simplified
+- **Multiple imports** for related functionality
+
+### Examples of Good Wrapper Patterns
+- `CardSuite` → Card + CardHeader + CardTitle + CardDescription + CardContent
+- `FormField` → FormItem + FormLabel + FormControl + FormMessage
+- `StatusItem` → div + Badge + text (repeated structure)
+- `MethodBadge` → Badge with HTTP method styling
+
+## Implementing Plans
+- DO not try to implement whole plan at a stretch, implement in reasonable chunks and wait for my review before proceeding.
+- Track progress in a progress.md file
+
+## Time-Waster Prevention
+
+### The "Why Are We Doing This?" Rule
+Before adding ANY library, validation, or abstraction, ask:
+1. **What problem does this ACTUALLY solve?**
+2. **Did the user ask for this problem to be solved?**
+3. **What's the simplest solution that works?**
+
+### Red Flags That Lead to Time-Wasters
+- Adding validation "for robustness" when user wants display
+- Using heavy libraries when simple parsing works
+- Solving theoretical problems instead of actual user needs
+- Adding abstractions "just in case"
+
+### The 5-Minute Rule
+If a "simple" solution takes more than 5 minutes to implement or debug, step back and ask:
+- "Am I overcomplicating this?"
+- "What would the dumbest solution look like?"
+- "Can I just parse the JSON and extract what I need?"
+
+### Default to Dumb Solutions First
+- Parse JSON manually before using parsers
+- Extract data directly before adding validators  
+- Use simple string manipulation before regex
+- Use basic fetch before HTTP libraries
+
+Only add complexity when the simple solution actually fails for the user's real use case.
